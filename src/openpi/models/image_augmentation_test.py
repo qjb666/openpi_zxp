@@ -1,3 +1,5 @@
+import sys
+
 import jax
 import jax.numpy as jnp
 import numpy as np
@@ -5,6 +7,17 @@ import numpy as np
 from openpi.models import model
 from openpi.models import pi0_config
 from openpi.training import config as training_config
+
+
+def test_bar_geometric_augmentation_cli(monkeypatch):
+    assert pi0_config.Pi0Config().geometric_augmentation
+    for name in training_config.ISAACLAB_BAR_CONFIG_NAMES:
+        assert not training_config.get_config(name).model.geometric_augmentation
+        argv = ["train.py", name, "--exp-name=test"]
+        monkeypatch.setattr(sys, "argv", [*argv, "--model.geometric-augmentation"])
+        assert training_config.cli().model.geometric_augmentation
+        monkeypatch.setattr(sys, "argv", [*argv, "--model.no-geometric-augmentation"])
+        assert not training_config.cli().model.geometric_augmentation
 
 
 def test_isaaclab_stereo_augmentation_is_synchronized():
@@ -27,6 +40,13 @@ def test_isaaclab_stereo_augmentation_is_synchronized():
     augmented = model.preprocess_observation(key, observation, train=True, extra_geometric_augmentation_keys=extra_keys)
     np.testing.assert_allclose(augmented.images["base_0_rgb"], augmented.images["left_wrist_0_rgb"])
     assert not np.allclose(augmented.images["base_0_rgb"], augmented.images["right_wrist_0_rgb"])
+
+    color_only = model.preprocess_observation(
+        key, observation, train=True, geometric_augmentation=False, extra_geometric_augmentation_keys=extra_keys
+    )
+    for view in ("base_0_rgb", "left_wrist_0_rgb"):
+        np.testing.assert_allclose(color_only.images[view], augmented.images["right_wrist_0_rgb"])
+        assert not np.allclose(color_only.images[view], image)
 
     inference = model.preprocess_observation(
         None, observation, train=False, extra_geometric_augmentation_keys=extra_keys

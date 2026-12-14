@@ -14,7 +14,8 @@ from openpi.training import config
 from scripts import train
 
 
-def test_capture_matches_full_batch_training_augmentation():
+@pytest.mark.parametrize("enabled", [False, True])
+def test_capture_matches_full_batch_training_augmentation(enabled):
     batch_size = 3
     image = jnp.linspace(-1, 1, batch_size * 224 * 224 * 3).reshape(batch_size, 224, 224, 3)
     images = {
@@ -34,10 +35,9 @@ def test_capture_matches_full_batch_training_augmentation():
     # This mirrors train_step's fold_in and Pi0.compute_loss's split on the full batch.
     train_rng = jax.random.fold_in(rng, step)
     preprocess_rng, _, _ = jax.random.split(train_rng, 3)
-    expected = model.preprocess_observation(
-        preprocess_rng, observation, train=True, extra_geometric_augmentation_keys=extra_keys
-    )
-    capture = jax.jit(functools.partial(train.capture_augmented_images, extra_geometric_augmentation_keys=extra_keys))
+    options = {"geometric_augmentation": enabled, "extra_geometric_augmentation_keys": extra_keys}
+    expected = model.preprocess_observation(preprocess_rng, observation, train=True, **options)
+    capture = jax.jit(functools.partial(train.capture_augmented_images, **options))
     actual = capture(rng, observation, step=step, sample_index=sample_index)
 
     assert set(actual) == {"zed_left", "zed_right"}

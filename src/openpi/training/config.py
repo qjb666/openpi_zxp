@@ -607,6 +607,7 @@ _ISAACLAB_BAR_LORA = TrainConfig(
         pi05=True,
         paligemma_variant="gemma_2b_lora",
         action_expert_variant="gemma_300m_lora",
+        geometric_augmentation=False,
         extra_geometric_augmentation_keys=("left_wrist_0_rgb",),
     ),
     data=LeRobotIsaacLabBarDataConfig(repo_id="local/isaaclab_bar", base_config=DataConfig(prompt_from_task=True)),

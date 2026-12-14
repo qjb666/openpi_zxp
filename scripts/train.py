@@ -30,7 +30,9 @@ import openpi.training.utils as training_utils
 import openpi.training.weight_loaders as _weight_loaders
 
 
-def capture_augmented_images(rng, observation, *, step, sample_index, extra_geometric_augmentation_keys):
+def capture_augmented_images(
+    rng, observation, *, step, sample_index, extra_geometric_augmentation_keys, geometric_augmentation=True
+):
     """Reproduce the training augmentation for a sampled stereo pair from the full batch."""
     train_rng = jax.random.fold_in(rng, step)
     preprocess_rng = jax.random.split(train_rng, 3)[0]
@@ -38,6 +40,7 @@ def capture_augmented_images(rng, observation, *, step, sample_index, extra_geom
         preprocess_rng,
         observation,
         train=True,
+        geometric_augmentation=geometric_augmentation,
         extra_geometric_augmentation_keys=extra_geometric_augmentation_keys,
     )
     return {
@@ -70,6 +73,7 @@ class AugmentationImageSampler:
         self.capture = jax.jit(
             functools.partial(
                 capture_augmented_images,
+                geometric_augmentation=config.model.geometric_augmentation,
                 extra_geometric_augmentation_keys=config.model.extra_geometric_augmentation_keys,
             )
         )
