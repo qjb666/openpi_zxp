@@ -109,8 +109,9 @@ def open_manager(config):
         directory,
         item_handlers={
             "assets": checkpoints.CallbackHandler(),
-            "train_state": ocp.PyTreeCheckpointHandler(),
-            "params": ocp.PyTreeCheckpointHandler(),
+            "train_state": ocp.PyTreeCheckpointHandler(save_concurrent_gb=1),
+            # Orbax requires room for a whole fragment (2.42 GB for Gemma 2B's BF16 gating weights).
+            "params": ocp.PyTreeCheckpointHandler(save_concurrent_gb=3),
         },
         options=ocp.CheckpointManagerOptions(
             max_to_keep=None,
