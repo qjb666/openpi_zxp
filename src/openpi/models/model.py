@@ -7,6 +7,10 @@ import pathlib
 from typing import Generic, TypeVar
 
 import augmax
+from augmax import colorspace
+from augmax.functional import colorspace as color_ops
+from augmax.utils import hsv_to_rgb
+from augmax.utils import rgb_to_hsv
 from flax import nnx
 from flax import struct
 from flax import traverse_util
@@ -141,6 +145,49 @@ class Observation(Generic[ArrayT]):
 Actions = at.Float[ArrayT, "*b ah ad"]
 
 
+@dataclasses.dataclass(frozen=True)
+class ColorJitterConfig:
+    """JAX training color jitter. Set an individual strength to zero to disable it."""
+
+    brightness: float = 0.3
+    contrast: float = 0.4
+    saturation: float = 0.0
+    hue: float = 0.1
+    probability: float = 0.5
+
+    def __post_init__(self):
+        for name, value in dataclasses.asdict(self).items():
+            if not 0 <= value <= 1:
+                raise ValueError(f"color.{name} must be between 0 and 1")
+
+
+DEFAULT_COLOR_JITTER = ColorJitterConfig()
+
+
+class _ColorJitter(colorspace.ColorspaceTransformation):
+    def __init__(self, config: ColorJitterConfig):
+        super().__init__()
+        self.config = config
+
+    def pixelwise(self, rng, pixel, *, invert=False):
+        # Keep the original Augmax key order and apply the previously discarded saturation result.
+        keys = jax.random.split(rng, 5)
+        cfg = self.config
+        hue, saturation, value = rgb_to_hsv(pixel)
+        if cfg.brightness:
+            amount = jax.random.uniform(keys[0], minval=-cfg.brightness, maxval=cfg.brightness)
+            value = color_ops.adjust_brightness(value, amount)
+        if cfg.contrast:
+            amount = jax.random.uniform(keys[1], minval=-cfg.contrast, maxval=cfg.contrast)
+            value = color_ops.adjust_contrast(value, amount)
+        if cfg.hue:
+            hue += jax.random.uniform(keys[2], minval=-cfg.hue, maxval=cfg.hue)
+        if cfg.saturation:
+            amount = jax.random.uniform(keys[3], minval=-cfg.saturation, maxval=cfg.saturation)
+            saturation = color_ops.adjust_brightness(saturation, amount)
+        return jnp.where(jax.random.bernoulli(rng, cfg.probability), hsv_to_rgb(hue, saturation, value), pixel)
+
+
 def preprocess_observation(
     rng: at.KeyArrayLike | None,
     observation: Observation,
@@ -148,6 +195,7 @@ def preprocess_observation(
     train: bool = False,
     image_keys: Sequence[str] = IMAGE_KEYS,
     image_resolution: tuple[int, int] = IMAGE_RESOLUTION,
+    color: ColorJitterConfig | None = DEFAULT_COLOR_JITTER,
     geometric_augmentation: bool = True,
     extra_geometric_augmentation_keys: Sequence[str] = (),
 ) -> Observation:
@@ -167,21 +215,24 @@ def preprocess_observation(
             logger.info(f"Resizing image {key} from {image.shape[1:3]} to {image_resolution}")
             image = image_tools.resize_with_pad(image, *image_resolution)
 
-        if train:
-            # Convert from [-1, 1] to [0, 1] for augmax.
+        use_geometry = geometric_augmentation and ("wrist" not in key or key in extra_geometric_augmentation_keys)
+        use_color = (
+            color is not None
+            and color.probability > 0
+            and any((color.brightness, color.contrast, color.hue, color.saturation))
+        )
+        if train and (use_geometry or use_color):
             image = image / 2.0 + 0.5
-
             transforms = []
-            if geometric_augmentation and ("wrist" not in key or key in extra_geometric_augmentation_keys):
+            if use_geometry:
                 height, width = image.shape[1:3]
                 transforms += [
                     augmax.RandomCrop(int(width * 0.95), int(height * 0.95)),
                     augmax.Resize(width, height),
                     augmax.Rotate((-5, 5)),
                 ]
-            transforms += [
-                augmax.ColorJitter(brightness=0.3, contrast=0.4, saturation=0.5),
-            ]
+            if use_color:
+                transforms.append(_ColorJitter(color))
             sub_rngs = jax.random.split(rng, image.shape[0])
             image = jax.vmap(augmax.Chain(*transforms))(sub_rngs, image)
 

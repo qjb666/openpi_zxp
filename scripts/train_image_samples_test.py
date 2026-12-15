@@ -79,6 +79,8 @@ def test_command_line_flag_enables_image_sampling(monkeypatch, script):
             "pi05_isaaclab_bar_lora",
             "--exp-name=sample_test",
             "--save-augmentation-images",
+            "--model.no-color-augmentation",
+            "--model.color.saturation=0.25",
             "--augmentation-image-save-dir=/tmp/preview",
         ],
     )
@@ -90,6 +92,8 @@ def test_command_line_flag_enables_image_sampling(monkeypatch, script):
     else:
         parsed = config.cli()
     assert parsed.save_augmentation_images
+    assert not parsed.model.color_augmentation
+    assert parsed.model.color.saturation == 0.25
     assert parsed.augmentation_image_save_interval == 1000
     assert parsed.augmentation_image_save_dir == "/tmp/preview"
 

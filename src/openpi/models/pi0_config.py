@@ -31,7 +31,10 @@ class Pi0Config(_model.BaseModelConfig):
     pi05: bool = False
     # This config option is not used directly by the model, but it is read by the ModelTransformFactory.
     discrete_state_input: bool = None  # type: ignore
-    # Enable random crop, resize and rotation during JAX training. Color jitter stays enabled.
+    # Enable synchronized color jitter during JAX training.
+    color_augmentation: bool = True
+    color: _model.ColorJitterConfig = _model.DEFAULT_COLOR_JITTER
+    # Enable random crop, resize and rotation during JAX training.
     geometric_augmentation: bool = True
     # Wrist image keys that should receive the same geometric augmentation as base images.
     extra_geometric_augmentation_keys: tuple[str, ...] = ()

@@ -67,6 +67,7 @@ class Pi0(_model.BaseModel):
     def __init__(self, config: pi0_config.Pi0Config, rngs: nnx.Rngs):
         super().__init__(config.action_dim, config.action_horizon, config.max_token_len)
         self.pi05 = config.pi05
+        self.color = config.color if config.color_augmentation else None
         self.geometric_augmentation = config.geometric_augmentation
         self.extra_geometric_augmentation_keys = config.extra_geometric_augmentation_keys
         paligemma_config = _gemma.get_config(config.paligemma_variant)
@@ -196,6 +197,7 @@ class Pi0(_model.BaseModel):
             preprocess_rng,
             observation,
             train=train,
+            color=self.color,
             geometric_augmentation=self.geometric_augmentation,
             extra_geometric_augmentation_keys=self.extra_geometric_augmentation_keys,
         )

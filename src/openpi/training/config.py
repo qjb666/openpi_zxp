@@ -629,6 +629,7 @@ _ISAACLAB_BAR_LORA_CENTER_CROP = dataclasses.replace(
 _ISAACLAB_BAR_100_LORA = dataclasses.replace(
     _ISAACLAB_BAR_LORA,
     name="pi05_isaaclab_bar_100_lora",
+    model=dataclasses.replace(_ISAACLAB_BAR_LORA.model, color_augmentation=False),
     data=dataclasses.replace(_ISAACLAB_BAR_LORA.data, repo_id="local/isaaclab_bar_100"),
 )
 ISAACLAB_BAR_CONFIG_NAMES = (
